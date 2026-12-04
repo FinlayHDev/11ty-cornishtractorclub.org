@@ -3,9 +3,14 @@
  *
  * Every loader tries Directus first and only falls back to the content that was
  * seeded from the old Strapi install (kept in ../ctc-cms/content) if the CMS is
- * unreachable. Set CTC_REQUIRE_CMS=1 to make that fallback fatal instead, which
- * is what Cloudflare Pages uses so a CMS outage fails the build rather than
- * publishing stale content.
+ * unreachable. On Cloudflare Pages that fallback is fatal instead, so a CMS
+ * outage fails the build and the last good deploy stays live, rather than
+ * publishing a site with empty forms, gallery and officials. That happened on
+ * 4 Dec 2026, when a push to main rebuilt the site while Directus was off.
+ *
+ * Pages sets CF_PAGES=1 on every build, so this needs no setting there. Set
+ * CTC_REQUIRE_CMS=1 to get the same behaviour elsewhere, or CTC_REQUIRE_CMS=0
+ * to allow the fallback on Pages (for example to publish while the CMS is down).
  *
  * REQUIRES NODE 18 OR NEWER. `fetch` is a global only from Node 18; on Node 16
  * every request throws "fetch is not defined" and the site renders with no
@@ -63,7 +68,9 @@ const DIRECTUS_URL = (
   ""
 ).replace(/\/+$/, "");
 const DIRECTUS_TOKEN = process.env.DIRECTUS_TOKEN || "";
-const REQUIRE_CMS = process.env.CTC_REQUIRE_CMS === "1";
+const REQUIRE_CMS =
+  process.env.CTC_REQUIRE_CMS === "1" ||
+  (process.env.CF_PAGES === "1" && process.env.CTC_REQUIRE_CMS !== "0");
 
 const warned = new Set();
 
@@ -185,7 +192,7 @@ async function load(scope, options) {
   if (!configured()) {
     if (REQUIRE_CMS) {
       throw new Error(
-        `DIRECTUS_URL is not set, so "${scope}" cannot be loaded while CTC_REQUIRE_CMS=1.`,
+        `DIRECTUS_URL is not set, so "${scope}" cannot be loaded: the build requires the CMS (CTC_REQUIRE_CMS=1 or a Cloudflare Pages build).`,
       );
     }
     warn(scope, "DIRECTUS_URL is not set - using bundled content");
@@ -208,7 +215,7 @@ async function loadSettings(scope, fallbackFile, fromCms, fromBundled) {
   if (!configured()) {
     if (REQUIRE_CMS) {
       throw new Error(
-        `DIRECTUS_URL is not set, so "${scope}" cannot be loaded while CTC_REQUIRE_CMS=1.`,
+        `DIRECTUS_URL is not set, so "${scope}" cannot be loaded: the build requires the CMS (CTC_REQUIRE_CMS=1 or a Cloudflare Pages build).`,
       );
     }
     warn(scope, "DIRECTUS_URL is not set - using bundled content");
