@@ -40,7 +40,10 @@ module.exports = function(eleventyConfig) {
   });
 
   eleventyConfig.addFilter('markdown', function (content) {
-    const markdown = markdownIt().use(markdownItAttrs);
+    // `html: true` because news posts are written in the CMS's rich text editor,
+    // which stores HTML. Without it markdown-it escapes the tags and the page
+    // shows "<p>" as text. Plain Markdown still renders as before.
+    const markdown = markdownIt({ html: true }).use(markdownItAttrs);
     return markdown.render(content);
   });
 
